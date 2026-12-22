@@ -1,0 +1,148 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4.2.2
+
+      - name: Instalar Java 21
+        uses: actions/setup-java@v4.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Leer la versión de la aplicación
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$version" ]; then
+            version="$(sed -n 's/.*versionName[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          fi
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Versión: $version"
+
+      - name: Preparar la firma de publicación si hay secretos
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
+            {
+              echo "signing.storeFile=release.keystore"
+              echo "signing.storePassword=$ANDROID_KEYSTORE_PASSWORD"
+              echo "signing.keyAlias=$ANDROID_KEY_ALIAS"
+              echo "signing.keyPassword=$ANDROID_KEY_PASSWORD"
+            } > local.properties
+            echo "Firma de publicación configurada desde los secretos."
+          else
+            echo "Sin secretos de firma: se usará la firma temporal de reserva."
+          fi
+
+      - name: Compilar la APK de publicación
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+          if [ -x ./gradlew ]; then
+            ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log
+          else
+            distribution_url="$(sed -n 's/^distributionUrl=//p' gradle/wrapper/gradle-wrapper.properties | sed 's/\\:/:/g')"
+            test -n "$distribution_url"
+            echo "Sin gradlew en el repositorio: descargando Gradle desde $distribution_url"
+            curl -fL "$distribution_url" -o /tmp/gradle.zip
+            mkdir -p /tmp/gradle-dist
+            unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
+            gradle_bin="$(find /tmp/gradle-dist -maxdepth 3 -path '*/bin/gradle' -type f | head -n 1)"
+            test -n "$gradle_bin"
+            chmod +x "$gradle_bin"
+            "$gradle_bin" --no-daemon assembleRelease 2>&1 | tee build.log
+          fi
+
+      - name: Preparar la APK firmada con su versión
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          test -n "$apk"
+          build_tools="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$build_tools"
+          if "$build_tools/apksigner" verify "$apk" >/dev/null 2>&1; then
+            cp "$apk" "wdreader-$VERSION.apk"
+            echo "APK ya firmada por Gradle."
+          else
+            echo "APK sin firmar: aplicando firma temporal de reserva."
+            keytool -genkeypair -v -keystore /tmp/wdreader-temporary.keystore \
+              -alias wdreader -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android \
+              -dname "CN=wdreader, OU=Android, O=Angel, L=Madrid, C=ES"
+            "$build_tools/zipalign" -p -f 4 "$apk" /tmp/wdreader-aligned.apk
+            "$build_tools/apksigner" sign \
+              --ks /tmp/wdreader-temporary.keystore \
+              --ks-pass pass:android --key-pass pass:android \
+              --out "wdreader-$VERSION.apk" /tmp/wdreader-aligned.apk
+            "$build_tools/apksigner" verify "wdreader-$VERSION.apk"
+          fi
+          ls -l "wdreader-$VERSION.apk"
+
+      - name: Subir el registro de compilación
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: registro-compilacion
+          path: build.log
+          if-no-files-found: warn
+
+      - name: Subir la APK como artefacto
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: wdreader-${{ steps.version.outputs.version }}-apk
+          path: wdreader-${{ steps.version.outputs.version }}.apk
+          if-no-files-found: error
+
+      - name: Publicar la APK en GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          notes="APK de wdreader $VERSION compilada automáticamente con GitHub Actions.
+
+          Sin telemetría ni analítica; solo se conecta a los servicios que seleccione o invoque el usuario, como su servidor WebDAV.
+
+          — Ángel"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "wdreader-$VERSION.apk" --clobber
+          else
+            gh release create "$tag" "wdreader-$VERSION.apk" \
+              --title "wdreader $tag" --notes "$notes"
+          fi
+          gh release view "$tag"
