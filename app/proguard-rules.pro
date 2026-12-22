@@ -23,3 +23,6 @@
 -keep class com.tom_roush.pdfbox.** { *; }
 -keep class com.tom_roush.fontbox.** { *; }
 -keep class org.jsoup.nodes.** { *; }
+
+# slf4j (transitivo de PdfBox/Junrar) sin implementación en Android
+-dontwarn org.slf4j.**
