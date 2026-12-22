@@ -40,7 +40,7 @@ class WdReaderApplication : Application(), ImageLoaderFactory {
                     .maxSizeBytes(128L * 1024L * 1024L)
                     .build()
             }
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
 }

@@ -221,7 +221,7 @@ fun AudiobookPlayerScreen(
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(coverFile)
-                                    .crossfade(true)
+                                    .crossfade(false)
                                     .build(),
                                 contentDescription = title,
                                 contentScale = ContentScale.Crop,

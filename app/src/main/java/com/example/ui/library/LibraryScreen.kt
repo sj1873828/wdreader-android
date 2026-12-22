@@ -1363,7 +1363,7 @@ private fun BookCoverTile(
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(coverFile)
-                        .crossfade(true)
+                        .crossfade(false)
                         .build(),
                     contentDescription = book.fileName,
                     contentScale = ContentScale.Crop,
@@ -2098,7 +2098,7 @@ private fun HeroContinueListeningCard(
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(coverFile)
-                                    .crossfade(true)
+                                    .crossfade(false)
                                     .build(),
                                 contentDescription = group.title,
                                 contentScale = ContentScale.Crop,
@@ -2384,7 +2384,7 @@ private fun AudiobookGroupCard(
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(coverFile)
-                            .crossfade(true)
+                            .crossfade(false)
                             .build(),
                         contentDescription = group.title,
                         contentScale = ContentScale.Crop,
@@ -2656,7 +2656,7 @@ private fun AudiobookMiniPlayerBar(
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(coverFile)
-                            .crossfade(true)
+                            .crossfade(false)
                             .build(),
                         contentDescription = playbackState.audiobookTitle,
                         contentScale = ContentScale.Crop,

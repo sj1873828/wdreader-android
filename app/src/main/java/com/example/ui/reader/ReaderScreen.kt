@@ -842,7 +842,7 @@ private fun EpubReaderViewport(
                                         addHeader("Referer", content.sourceUrl)
                                     }
                                 }
-                                .crossfade(true)
+                                .crossfade(false)
                                 .build(),
                             contentDescription = block.alt.ifBlank { "Imagen del relato" },
                             contentScale = ContentScale.FillWidth,
