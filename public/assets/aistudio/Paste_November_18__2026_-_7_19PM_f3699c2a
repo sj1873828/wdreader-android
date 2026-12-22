@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Biblioteca Pro</title>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/epubjs@0.3.93/dist/epub.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script src="https://xenova.github.io/unarchiver.js/dist/unarchiver.min.js"></script>
+
+  <style>
+    :root {
+      --bg-app: #121212;
+      --bg-surface: #1e1e1e;
+      --bg-header: rgba(30, 30, 30, 0.85);
+      --text-primary: #e0e0e0;
+      --text-secondary: #a0a0a0;
+      --border: #333333;
+      --accent-blue: #0a84ff;
+      --card-bg: #1e1e1e;
+      --highlight: rgba(255, 255, 0, 0.3);
+      --shadow-color: rgba(0, 0, 0, 0.4);
+    }
+
+    html.light {
+      --bg-app: #f5f5f7;
+      --bg-surface: #ffffff;
+      --bg-header: rgba(255, 255, 255, 0.85);
+      --text-primary: #1c1c1e;
+      --text-secondary: #6e6e73;
+      --border: #d1d1d6;
+      --accent-blue: #007aff;
+      --card-bg: #ffffff;
+      --highlight: rgba(255, 255, 0, 0.5);
+      --shadow-color: rgba(0, 0, 0, 0.1);
+    }
+
+    html.sepia {
+      --bg-app: #f4ecd8;
+      --bg-surface: #eaddcf;
+      --bg-header: rgba(234, 221, 207, 0.85);
+      --text-primary: #5b4636;
+      --text-secondary: #786456;
+      --border: #d3c4b6;
+      --accent-blue: #a67c52;
+      --card-bg: #eaddcf;
+      --highlight: rgba(255, 200, 100, 0.4);
+      --shadow-color: rgba(91, 70, 54, 0.15);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg-app); color: var(--text-primary); transition: background 0.3s, color 0.3s; }
+    
+    .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+    header {
+      height: 60px;
+      background: var(--bg-header);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex; align-items: center; padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      z-index: 50; gap: 12px;
+    }
+    
+    .btn-icon { 
+        background: transparent; border: none; color: var(--accent-blue); 
+        font-size: 1.5rem; cursor: pointer; width: 44px; height: 44px; 
+        border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+        transition: background-color 0.2s;
+    }
+    .btn-icon:active { background: rgba(128,128,128,0.2); }
+
+    .search-container {
+        flex: 1; display: flex; align-items: center; 
+        background: var(--bg-surface); border: 1px solid var(--border); 
+        border-radius: 22px; padding: 0 16px; height: 40px; max-width: 450px;
+    }
+    .search-input {
+        background: transparent; border: none; color: var(--text-primary); width: 100%; 
+        margin-left: 10px; outline: none; font-size: 1rem;
+    }
+
+    .main-content { flex: 1; overflow-y: auto; padding: 16px; position: relative; }
+
+    .book-card {
+        background: var(--card-bg);
+        border-radius: 12px; margin-bottom: 16px;
+        display: flex; flex-direction: column;
+        border: 1px solid var(--border);
+        overflow: hidden; transition: transform 0.2s, box-shadow 0.2s;
+        box-shadow: 0 4px 12px var(--shadow-color);
+    }
+    .book-card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px var(--shadow-color); }
+    .book-card.selected { border: 2px solid var(--accent-blue); box-shadow: 0 0 0 4px var(--accent-blue-trans); }
+
+    .card-body { display: flex; padding: 16px; gap: 16px; cursor: pointer; }
+
+    .card-cover {
+        width: 80px; height: 120px; flex-shrink: 0; 
+        background: #222; border-radius: 6px; overflow: hidden; 
+        position: relative; border: 1px solid var(--border);
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .card-cover img { width: 100%; height: 100%; object-fit: cover; }
+    .posters-hidden .card-cover { display: none; }
+    
+    .card-info { flex: 1; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+    .card-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 6px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text-primary); }
+    .card-author { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 10px; }
+    
+    .progress-bar { height: 5px; background: var(--border); border-radius: 2.5px; width: 100%; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent-blue); width: 0%; transition: width 0.3s; }
+    .card-meta { font-size: 0.8rem; color: var(--text-secondary); margin-top: 8px; display: flex; justify-content: space-between; }
+
+    .card-actions {
+        border-top: 1px solid var(--border); padding: 6px 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .action-btn { background: none; border: none; color: var(--text-secondary); font-size: 1.4rem; padding: 4px 8px; cursor: pointer; transition: color 0.2s; }
+    .action-btn.fav-active { color: #ffd700; }
+
+    .menu-dropdown {
+        position: absolute; right: 16px; bottom: 40px; background: var(--bg-surface); border: 1px solid var(--border); 
+        border-radius: 8px; z-index: 10; display: none; flex-direction: column; min-width: 160px; 
+        box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+    }
+    .menu-dropdown.show { display: flex; }
+    .menu-item { padding: 14px; color: var(--text-primary); background: none; border: none; text-align: left; font-size: 1rem; width: 100%; border-bottom:1px solid var(--border); }
+    .menu-item:last-child { border-bottom: none; }
+
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: none; backdrop-filter: blur(4px); }
+    .drawer { 
+        position: fixed; left: 0; top: 0; bottom: 0; width: 300px; 
+        background: var(--bg-surface); border-right: 1px solid var(--border); 
+        transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); 
+        z-index: 101; display: flex; flex-direction: column; 
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header { padding: 24px 20px; font-size: 1.6rem; font-weight: 800; border-bottom: 1px solid var(--border); color: var(--accent-blue); }
+    .drawer-item { padding: 18px 20px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; gap: 16px; font-size: 1.1rem; color: var(--text-primary); }
+
+    .selection-bar {
+        position: absolute; top: 0; left: 0; right: 0; height: 60px; 
+        background: var(--bg-surface); z-index: 60; display: flex; align-items: center; padding: 0 16px; 
+        transform: translateY(-100%); transition: transform 0.3s; border-bottom: 1px solid var(--border);
+    }
+    .selection-bar.active { transform: translateY(0); }
+    .selection-info { font-weight: bold; margin-left: 12px; flex: 1; }
+    .checkbox-overlay { 
+        position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; 
+        border: 2px solid #fff; border-radius: 50%; background: rgba(0,0,0,0.4); 
+        display: none; align-items: center; justify-content: center; 
+    }
+    .selected .checkbox-overlay { display: flex; background: var(--accent-blue); border-color: var(--accent-blue); }
+    .checkbox-overlay::after { content: '✓'; color: white; font-size: 0.9rem; font-weight: bold; }
+
+    .reader-app { 
+        position: fixed; inset: 0; background: var(--bg-app); z-index: 200; 
+        display: none; flex-direction: column; 
+    }
+    .reader-app.active { display: flex; }
+
+    .reader-bar {
+        position: absolute; left: 0; right: 0; background: var(--bg-header); 
+        backdrop-filter: blur(10px); z-index: 210; display: flex; align-items: center; 
+        padding: 0 5px; transition: transform 0.3s ease; border-color: var(--border);
+        justify-content: space-between;
+    }
+    .reader-header { top: 0; height: 50px; border-bottom: 1px solid var(--border); transform: translateY(-100%); }
+    .reader-footer { bottom: 0; height: 60px; border-top: 1px solid var(--border); justify-content: space-around; transform: translateY(100%); }
+    
+    .reader-app.show-ui .reader-header { transform: translateY(0); }
+    .reader-app.show-ui .reader-footer { transform: translateY(0); }
+
+    .reader-content { flex: 1; position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; }
+    
+    #comic-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    #pdf-canvas { max-width: 100%; }
+    #epub-frame { width: 100%; height: 100%; background: var(--bg-surface); }
+
+    .toolbar-btn { 
+        background: none; border: none; color: var(--text-primary); display: flex; flex-direction: column; 
+        align-items: center; font-size: 0.75rem; gap: 4px; padding: 0 8px; cursor: pointer; min-width: 50px;
+    }
+    .toolbar-btn span { font-size: 1.2rem; }
+    .toolbar-btn.active { color: var(--accent-blue); }
+
+    .side-modal { 
+        position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 220; display: none; 
+        justify-content: flex-end; 
+    }
+    .side-modal.active { display: flex; }
+    .side-panel { width: 85%; max-width: 320px; background: var(--bg-surface); height: 100%; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+    .modal-header { padding: 15px; border-bottom: 1px solid var(--border); font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    .modal-list { flex: 1; overflow-y: auto; }
+    .list-item { padding: 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; cursor: pointer; display:flex; justify-content:space-between;}
+    .list-item:hover { background: rgba(128,128,128,0.1); }
+    .list-item-sub { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+
+    .reader-search-box { padding: 10px; border-bottom: 1px solid var(--border); display: flex; gap: 5px; }
+    .reader-search-input { flex: 1; padding: 8px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-app); color: var(--text-primary); }
+
+    .hidden { display: none !important; }
+    .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: var(--bg-app); padding: 10px 20px; border-radius: 30px; font-weight: 600; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    .toast.show { opacity: 1; }
+
+    .tap-zone { position: absolute; top: 0; bottom: 0; width: 20%; z-index: 5; }
+    .tap-left { left: 0; } .tap-right { right: 0; }
+    .tap-center { position: absolute; top: 0; bottom: 0; left: 20%; right: 20%; z-index: 5; cursor: pointer; }
+
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <header id="mainHeader">
+      <button class="btn-icon" id="btnMenu">☰</button>
+      <div class="search-container">
+          <span>🔍</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="Buscar en biblioteca...">
+      </div>
+      <button class="btn-icon" id="btnSelectMode" title="Seleccionar">✎</button>
+    </header>
+
+    <div class="selection-bar" id="selectionBar">
+        <button class="btn-icon" id="btnCancelSelect">✕</button>
+        <div class="selection-info"><span id="selectedCount">0</span> seleccionados</div>
+        <button class="btn-icon" id="btnActionDelete" title="Borrar" style="color: #ff4d4d;">🗑️</button>
+        <button class="btn-icon" id="btnActionSave" title="Mover a Guardados" style="color: var(--accent-blue); margin-left:10px">📁</button>
+    </div>
+
+    <div class="main-content" id="bookList">
+       <div style="text-align:center; margin-top: 100px; color: var(--text-secondary);">Cargando biblioteca...</div>
+    </div>
+    <input type="file" id="fileInput" accept=".cbr,.cbz,.zip,.rar,.epub,.pdf" hidden>
+  </div>
+
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="drawer">
+     <div class="drawer-header">Biblioteca</div>
+     <div class="drawer-item" id="menuViewMain">📚 Inicio / Todos</div>
+     <div class="drawer-item" id="menuViewSaved">📁 Ver Guardados</div>
+     <div style="border-top:1px solid var(--border); margin: 10px 0;"></div>
+     <div class="drawer-item" id="menuImport">📥 Importar Archivo</div>
+     <div class="drawer-item" id="menuUpdateCovers">↻ Actualizar Portadas</div>
+     <div class="drawer-item" id="menuTogglePosters"></div>
+     <div class="drawer-item" id="menuTheme">🌗 Tema: <span id="themeName" style="margin-left:5px;font-weight:bold">Oscuro</span></div>
+  </aside>
+
+  <div class="reader-app" id="readerApp">
+      <div class="reader-bar reader-header">
+          <button class="btn-icon" id="btnCloseReader">←</button>
+          <div style="flex:1; font-weight:600; font-size:0.9rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 10px;" id="readerTitle">Libro</div>
+          <button class="btn-icon" id="btnSearchReader">🔍</button>
+          <button class="btn-icon" id="btnBookmarks">🔖</button>
+          <button class="btn-icon" id="btnToc">≡</button>
+      </div>
+
+      <div class="reader-content" id="viewerWrapper">
+          <div id="clickPrev" class="tap-zone tap-left"></div>
+          <div id="clickNext" class="tap-zone tap-right"></div>
+          <div id="clickCenter" class="tap-center"></div>
+
+          <img id="comic-img" class="hidden">
+          <canvas id="pdf-canvas" class="hidden"></canvas>
+          <div id="epub-frame" class="hidden"></div>
+      </div>
+
+      <div class="reader-bar reader-footer">
+          <button class="toolbar-btn" id="btnZoomOut"><span>A-</span></button>
+          <button class="toolbar-btn" id="btnZoomIn"><span>A+</span></button>
+          <div style="font-size:0.7rem; color:var(--text-secondary); text-align:center; min-width:40px;" id="pageDisplay">0%</div>
+          <button class="toolbar-btn" id="btnCopy"><span>📋</span></button>
+          <button class="toolbar-btn" id="btnMultiCopy"><span>📑</span></button>
+          <button class="toolbar-btn" id="btnTTS"><span>🗣️</span></button>
+          <button class="toolbar-btn" id="btnFullscreen"><span>⛶</span></button>
+          <button class="toolbar-btn hidden" id="btnRotate"><span>⟳</span></button>
+      </div>
+  </div>
+
+  <div class="side-modal" id="sideModal">
+      <div class="side-panel">
+          <div class="modal-header">
+              <span id="modalTitle">Menú</span>
+              <button style="background:none; border:none; color:var(--text-primary); font-size:1.2rem;" onclick="document.getElementById('sideModal').classList.remove('active')">✕</button>
+          </div>
+          <div id="searchBoxContainer" class="reader-search-box hidden">
+               <input type="text" id="readerSearchInput" class="reader-search-input" placeholder="Buscar texto...">
+               <button class="btn-icon" id="readerSearchBtn" style="font-size:1rem">🔍</button>
+          </div>
+          <div id="modalContent" class="modal-list"></div>
+      </div>
+  </div>
+
+  <div id="toast" class="toast">Notificación</div>
+
+  <script>
+    const CONFIG = {
+        WEBDAV_URL: './archivos/', 
+        COVERS_DIR: 'portadas/',
+        SAVED_DIR: 'guardados/',
+        PROGRESS_FILE: 'reading_progress.json'
+    };
+
+    const WakeLock = {
+      sentinel: null,
+      async request() {
+        if ('wakeLock' in navigator) {
+          try { this.sentinel = await navigator.wakeLock.request('screen'); } catch (err) {}
+        }
+      },
+      release() { if (this.sentinel) { this.sentinel.release(); this.sentinel = null; } }
+    };
+
+    const ClipboardHelper = {
+        copy(text) {
+            if(!text) { App.showToast("No hay texto"); return; }
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text).then(() => App.showToast("Copiado")).catch(() => this.fallbackCopy(text));
+            } else {
+                this.fallbackCopy(text);
+            }
+        },
+        fallbackCopy(text) {
+            const ta = document.createElement("textarea");
+            ta.value = text; ta.style.position = "fixed"; ta.style.left = "-9999px";
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); App.showToast("Copiado"); } catch(e){ App.showToast("Error"); }
+            document.body.removeChild(ta);
+        }
+    };
+
+    const App = {
+        view: 'main', selectionMode: false, selectedFiles: new Set(), filesData: [], progressData: {},
+        themes: ['dark', 'light', 'sepia'], currentThemeIndex: 0, postersVisible: true,
+
+        init() {
+            this.setupListeners();
+            this.loadTheme();
+            this.loadPosterPreference();
+            this.ensureDirs().then(() => this.loadData());
+        },
+
+        async ensureDirs() {
+            const mkcol = async (path) => { try { await fetch(CONFIG.WEBDAV_URL + path, { method: 'MKCOL' }); } catch(e){} };
+            await mkcol(CONFIG.COVERS_DIR);
+            await mkcol(CONFIG.SAVED_DIR);
+        },
+
+        loadTheme() {
+            const saved = localStorage.getItem('theme') || 'dark';
+            this.currentThemeIndex = this.themes.indexOf(saved);
+            if(this.currentThemeIndex === -1) this.currentThemeIndex = 0;
+            this.applyTheme(this.themes[this.currentThemeIndex]);
+        },
+        
+        loadPosterPreference() {
+            const params = new URLSearchParams(window.location.search);
+            const storedPreference = localStorage.getItem('postersVisible');
+
+            if (params.has('poster') && params.get('poster') === 'off') {
+                this.postersVisible = false;
+            } else if (storedPreference !== null) {
+                this.postersVisible = storedPreference === 'true';
+            } else {
+                this.postersVisible = true;
+            }
+            this.applyPosterVisibility();
+        },
+        
+        togglePosters() {
+            this.postersVisible = !this.postersVisible;
+            localStorage.setItem('postersVisible', this.postersVisible);
+            this.applyPosterVisibility();
+        },
+        
+        applyPosterVisibility() {
+            const body = document.body;
+            const menuItem = document.getElementById('menuTogglePosters');
+            if (this.postersVisible) {
+                body.classList.remove('posters-hidden');
+                menuItem.textContent = '🙈 Ocultar portadas';
+            } else {
+                body.classList.add('posters-hidden');
+                menuItem.textContent = '🖼️ Mostrar portadas';
+            }
+        },
+
+        toggleTheme() {
+            this.currentThemeIndex = (this.currentThemeIndex + 1) % this.themes.length;
+            const newTheme = this.themes[this.currentThemeIndex];
+            localStorage.setItem('theme', newTheme);
+            this.applyTheme(newTheme);
+        },
+
+        applyTheme(theme) {
+            document.documentElement.className = theme;
+            const labels = { dark: 'Oscuro', light: 'Claro', sepia: 'Sepia' };
+            document.getElementById('themeName').textContent = labels[theme];
+            if(Reader.engine === 'epub' && Reader.rendition) Reader.applyTheme();
+        },
+
+        setupListeners() {
+            const d = document.getElementById('drawer'), ov = document.getElementById('drawerOverlay');
+            const closeDrawer = () => { d.classList.remove('open'); ov.style.display='none'; };
+            document.getElementById('btnMenu').onclick = () => { d.classList.add('open'); ov.style.display='block'; };
+            ov.onclick = closeDrawer;
+            
+            document.getElementById('menuImport').onclick = () => { closeDrawer(); document.getElementById('fileInput').click(); };
+            document.getElementById('fileInput').onchange = (e) => this.importFile(e.target.files[0]);
+            document.getElementById('menuUpdateCovers').onclick = () => { closeDrawer(); this.refreshCovers(); };
+            document.getElementById('menuTogglePosters').onclick = () => { closeDrawer(); this.togglePosters(); };
+            document.getElementById('menuViewSaved').onclick = () => { closeDrawer(); this.switchView('saved'); };
+            document.getElementById('menuViewMain').onclick = () => { closeDrawer(); this.switchView('main'); };
+            document.getElementById('menuTheme').onclick = () => { this.toggleTheme(); };
+
+            document.getElementById('btnSelectMode').onclick = () => this.toggleSelectionMode(true);
+            document.getElementById('btnCancelSelect').onclick = () => this.toggleSelectionMode(false);
+            document.getElementById('btnActionDelete').onclick = () => this.executeBatchAction('delete');
+            document.getElementById('btnActionSave').onclick = () => this.executeBatchAction('move');
+            document.getElementById('searchInput').oninput = (e) => this.filterList(e.target.value);
+            
+            window.addEventListener('click', (e) => {
+                if (!e.target.closest('.menu-dropdown') && !e.target.closest('.card-actions')) {
+                    document.querySelectorAll('.menu-dropdown').forEach(m => m.classList.remove('show'));
+                }
+            });
+            window.addEventListener('beforeunload', () => this.saveProgress());
+        },
+
+        async loadData() {
+            try {
+                const res = await fetch(CONFIG.WEBDAV_URL + CONFIG.PROGRESS_FILE + '?t=' + Date.now());
+                if(res.ok) this.progressData = await res.json();
+            } catch(e) {}
+            this.reloadCurrentView();
+        },
+
+        switchView(view) { this.view = view; this.reloadCurrentView(); },
+        reloadCurrentView() { this.fetchFiles(this.view === 'saved' ? CONFIG.SAVED_DIR : ''); },
+
+        fetchFiles(subdir) {
+            const xhr = new XMLHttpRequest();
+            xhr.open("PROPFIND", CONFIG.WEBDAV_URL + subdir, true); xhr.setRequestHeader("Depth", "1");
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    this.filesData = this.parseWebDav(xhr.responseText, subdir);
+                    this.renderList();
+                }
+            };
+            xhr.send();
+        },
+
+        parseWebDav(xmlStr, subdir) {
+            const parser = new DOMParser(); const xml = parser.parseFromString(xmlStr, "text/xml");
+            const responses = xml.getElementsByTagNameNS("*", "response");
+            let files = [];
+            for (let i = 0; i < responses.length; i++) {
+                const href = responses[i].getElementsByTagNameNS("*", "href")[0].textContent;
+                const decodedHref = decodeURIComponent(href);
+                if (/\.(cbr|cbz|zip|rar|epub|pdf)$/i.test(decodedHref)) {
+                    const name = decodedHref.split('/').pop();
+                    if (name === CONFIG.PROGRESS_FILE) continue;
+                    const stats = this.progressData[name] || {};
+                    files.push({ 
+                        name: name, href: href, path: decodedHref,
+                        isSaved: subdir === CONFIG.SAVED_DIR,
+                        progress: stats.pct || 0, favorite: stats.fav || false, ts: stats.ts || 0
+                    });
+                }
+            }
+            return files.sort((a, b) => {
+                if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+                return b.ts - a.ts;
+            });
+        },
+
+        renderList() {
+            const container = document.getElementById('bookList'); container.innerHTML = '';
+            if (this.filesData.length === 0) { container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.5">Carpeta vacía</div>'; return; }
+
+            this.filesData.forEach(file => {
+                const card = document.createElement('div'); card.className = 'book-card';
+                if (this.selectedFiles.has(file.href)) card.classList.add('selected');
+                const ext = file.name.split('.').pop().toUpperCase();
+                const coverUrl = CONFIG.WEBDAV_URL + CONFIG.COVERS_DIR + encodeURIComponent(file.name + '.jpg');
+                const pct = Math.round(file.progress * 100);
+
+                card.innerHTML = `
+                    <div class="card-body">
+                        <div class="card-cover">
+                            <img src="${coverUrl}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'" loading="lazy">
+                            <div class="card-placeholder" style="display:none; width:100%; height:100%; align-items:center; justify-content:center; font-size:2rem; color:#444;">📖</div>
+                            <div class="checkbox-overlay"></div>
+                        </div>
+                        <div class="card-info">
+                            <div class="card-title">${file.name}</div>
+                            <div class="card-author">${ext}</div>
+                            <div class="progress-bar"><div class="progress-fill" style="width: ${pct}%"></div></div>
+                            <div class="card-meta"><span>${pct}% Leído</span><span>${file.isSaved ? 'Guardado' : 'Biblioteca'}</span></div>
+                        </div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="action-btn ${file.favorite ? 'fav-active' : ''}" onclick="App.toggleFavorite('${file.name}')">★</button>
+                        <div class="menu-trigger" style="cursor:pointer; padding:0 10px; font-size:1.2rem; color:var(--text-secondary)">⋮</div>
+                    </div>
+                    <div class="menu-dropdown"><button class="menu-item" onclick="App.downloadFile('${file.href}', '${file.name}')">📥 Descargar</button></div>
+                `;
+
+                card.querySelector('.card-body').onclick = () => this.handleCardClick(file, card);
+                card.querySelector('.menu-trigger').onclick = (e) => { e.stopPropagation(); card.querySelector('.menu-dropdown').classList.toggle('show'); };
+                card.querySelector('img').onerror = () => { CoverExtractor.queue(file.href, file.name); };
+                container.appendChild(card);
+            });
+        },
+
+        handleCardClick(file, cardElem) {
+            if (this.selectionMode) {
+                if (this.selectedFiles.has(file.href)) { this.selectedFiles.delete(file.href); cardElem.classList.remove('selected'); }
+                else { this.selectedFiles.add(file.href); cardElem.classList.add('selected'); }
+                document.getElementById('selectedCount').textContent = this.selectedFiles.size;
+            } else {
+                if (file.isSaved) this.restoreAndOpen(file); else this.openReader(file);
+            }
+        },
+
+        toggleSelectionMode(active) {
+            this.selectionMode = active; this.selectedFiles.clear();
+            document.getElementById('selectedCount').textContent = '0';
+            document.getElementById('selectionBar').classList.toggle('active', active);
+            document.querySelectorAll('.book-card').forEach(c => c.classList.remove('selected'));
+            document.querySelectorAll('.checkbox-overlay').forEach(el => el.style.display = active ? 'flex' : 'none');
+        },
+
+        toggleFavorite(fileName) {
+            event.stopPropagation();
+            if (!this.progressData[fileName]) this.progressData[fileName] = {};
+            const newState = !this.progressData[fileName].fav;
+            this.progressData[fileName].fav = newState;
+            if(newState) this.progressData[fileName].ts = Date.now();
+            this.saveProgress(); 
+            const file = this.filesData.find(f => f.name === fileName);
+            if(file) { file.favorite = newState; if(newState) file.ts = this.progressData[fileName].ts; }
+            this.filesData.sort((a, b) => {
+                 if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+                 return b.ts - a.ts;
+            });
+            this.renderList();
+        },
+
+        async downloadFile(url, name) {
+            event.stopPropagation(); this.showToast("Descargando...");
+            try {
+                const res = await fetch(url); const blob = await res.blob();
+                const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name;
+                document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            } catch(e) { this.showToast("Error descarga"); }
+        },
+
+        async importFile(file) {
+            this.showToast("Subiendo...");
+            await fetch(CONFIG.WEBDAV_URL + encodeURIComponent(file.name), { method: 'PUT', body: file });
+            this.progressData[file.name] = { pct: 0, ts: Date.now() };
+            this.saveProgress(); this.reloadCurrentView();
+        },
+
+        async executeBatchAction(action) {
+            if (this.selectedFiles.size === 0) return;
+            this.showToast(action === 'delete' ? 'Borrando...' : 'Moviendo...');
+            const promises = [];
+            for (let href of this.selectedFiles) {
+                const name = decodeURIComponent(href).split('/').pop();
+                if (action === 'delete') promises.push(fetch(href, { method: 'DELETE' }));
+                else if (action === 'move') {
+                    const dest = CONFIG.WEBDAV_URL + CONFIG.SAVED_DIR + encodeURIComponent(name);
+                    promises.push(fetch(href, { method: 'MOVE', headers: { 'Destination': dest } }));
+                }
+            }
+            await Promise.all(promises);
+            this.toggleSelectionMode(false); this.reloadCurrentView(); this.showToast("Hecho");
+        },
+
+        async restoreAndOpen(file) {
+            this.showToast("Abriendo...");
+            const dest = CONFIG.WEBDAV_URL + encodeURIComponent(file.name);
+            try { await fetch(file.href, { method: 'MOVE', headers: { 'Destination': dest } }); file.href = dest; this.openReader(file); } 
+            catch(e) { this.showToast("Error"); }
+        },
+
+        async openReader(file) {
+            if (!this.progressData[file.name]) this.progressData[file.name] = {};
+            this.progressData[file.name].ts = Date.now();
+            this.saveProgress();
+            try {
+                const res = await fetch(file.href); if(!res.ok) throw new Error();
+                const blob = await res.blob();
+                Reader.load(new File([blob], file.name));
+            } catch(e) { this.showToast("Error al abrir archivo"); }
+        },
+
+        saveProgress() {
+            fetch(CONFIG.WEBDAV_URL + CONFIG.PROGRESS_FILE, { method: 'PUT', body: JSON.stringify(this.progressData) });
+        },
+
+        refreshCovers() {
+            this.showToast("Actualizando portadas...");
+            this.filesData.forEach(f => CoverExtractor.queue(f.href, f.name));
+        },
+        
+        filterList(term) {
+            const t = term.toLowerCase();
+            document.querySelectorAll('.book-card').forEach(card => {
+                const title = card.querySelector('.card-title').textContent.toLowerCase();
+                card.style.display = title.includes(t) ? 'flex' : 'none';
+            });
+        },
+
+        showToast(msg) {
+            const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+            setTimeout(()=>t.classList.remove('show'), 3000);
+        }
+    };
+
+    const Reader = {
+        file: null, engine: null, rendition: null, spk: false, currentFontSize: 100,
+        
+        load(file) {
+            this.file = file;
+            const ext = file.name.split('.').pop().toLowerCase();
+            
+            const app = document.getElementById('readerApp');
+            app.classList.add('active'); app.classList.remove('show-ui');
+            document.getElementById('readerTitle').textContent = file.name;
+            document.getElementById('comic-img').classList.add('hidden');
+            document.getElementById('pdf-canvas').classList.add('hidden');
+            document.getElementById('epub-frame').classList.add('hidden');
+            document.getElementById('epub-frame').innerHTML = '';
+            document.getElementById('btnRotate').classList.add('hidden');
+
+            this.setupControls();
+            this.setupSwipe();
+            WakeLock.request();
+            
+            this.currentFontSize = App.progressData[file.name]?.zoom || 100;
+            if (ext === 'pdf') this.loadPDF(file);
+            else if (ext === 'epub') this.loadEPUB(file);
+            else this.loadComic(file);
+        },
+
+        close() {
+            document.getElementById('readerApp').classList.remove('active');
+            this.stopTTS(); WakeLock.release();
+            if(document.fullscreenElement) document.exitFullscreen();
+            App.saveProgress(); App.reloadCurrentView();
+        },
+
+        toggleUI() { document.getElementById('readerApp').classList.toggle('show-ui'); },
+
+        setupControls() {
+            document.getElementById('btnCloseReader').onclick = () => this.close();
+            document.getElementById('clickCenter').onclick = () => this.toggleUI();
+            document.getElementById('btnZoomIn').onclick = () => this.zoom(1);
+            document.getElementById('btnZoomOut').onclick = () => this.zoom(-1);
+            document.getElementById('btnCopy').onclick = () => this.copyText();
+            document.getElementById('btnMultiCopy').onclick = () => this.showMultiCopyModal();
+            document.getElementById('btnTTS').onclick = () => this.toggleTTS();
+            document.getElementById('btnToc').onclick = () => this.showSideModal('toc');
+            document.getElementById('btnSearchReader').onclick = () => this.showSideModal('search');
+            document.getElementById('btnBookmarks').onclick = () => this.showSideModal('bookmarks');
+            document.getElementById('btnFullscreen').onclick = () => this.toggleFullscreen();
+            
+            document.getElementById('readerSearchBtn').onclick = () => this.performSearch();
+            document.getElementById('readerSearchInput').onkeypress = (e) => { if(e.key==='Enter') this.performSearch(); };
+        },
+
+        setupSwipe() {
+            const wrap = document.getElementById('viewerWrapper');
+            let startX = 0;
+            wrap.ontouchstart = (e) => startX = e.changedTouches[0].screenX;
+            wrap.ontouchend = (e) => {
+                const diff = startX - e.changedTouches[0].screenX;
+                if (Math.abs(diff) > 50) {
+                    if (diff > 0) this.nextPage(); else this.prevPage();
+                }
+            };
+        },
+        
+        prevPage() { 
+            if(this.engine==='epub') this.rendition.prev();
+            else if(this.engine==='pdf' && this.pdfPage>1) { this.pdfPage--; this.renderPDF(); }
+            else if(this.engine==='comic' && this.comicIdx>0) { this.comicIdx--; this.renderComic(); }
+        },
+        
+        nextPage() {
+            if(this.engine==='epub') this.rendition.next();
+            else if(this.engine==='pdf' && this.pdfPage<this.pdfDoc.numPages) { this.pdfPage++; this.renderPDF(); }
+            else if(this.engine==='comic' && this.comicIdx<this.comicFiles.length-1) { this.comicIdx++; this.renderComic(); }
+        },
+
+        updateProgress(pct) {
+            if(!this.file) return;
+            if (!App.progressData[this.file.name]) App.progressData[this.file.name] = {};
+            App.progressData[this.file.name].pct = pct;
+            App.progressData[this.file.name].zoom = this.currentFontSize;
+            App.progressData[this.file.name].ts = Date.now();
+            clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => App.saveProgress(), 1500);
+            document.getElementById('pageDisplay').textContent = Math.round(pct*100) + '%';
+        },
+
+        async loadEPUB(file) {
+            this.engine = 'epub';
+            const el = document.getElementById('epub-frame'); el.classList.remove('hidden');
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                this.book = ePub(e.target.result);
+                this.rendition = this.book.renderTo(el, { width: "100%", height: "100%", flow: "paginated", manager: "default" });
+                const loc = App.progressData[file.name]?.loc;
+                this.rendition.display(loc);
+                this.applyTheme();
+                this.rendition.themes.fontSize(this.currentFontSize + "%");
+                this.rendition.on('relocated', (l) => {
+                    if(!App.progressData[file.name]) App.progressData[file.name]={};
+                    App.progressData[file.name].loc = l.start.cfi;
+                    this.updateProgress(l.start.percentage);
+                });
+                document.getElementById('clickPrev').onclick = () => { this.stopTTS(); this.rendition.prev(); };
+                document.getElementById('clickNext').onclick = () => { this.stopTTS(); this.rendition.next(); };
+            };
+            reader.readAsArrayBuffer(file);
+        },
+
+        applyTheme() {
+            if(this.engine === 'epub' && this.rendition) {
+                const themeClass = document.documentElement.className;
+                let style = {};
+                if(themeClass === 'light') style = { body: { color: "#000", background: "#fff" }, a: { color: "#007aff" } };
+                else if(themeClass === 'sepia') style = { body: { color: "#5b4636", background: "#f4ecd8" }, a: { color: "#a67c52" } };
+                else style = { body: { color: "#e0e0e0", background: "#121212" }, a: { color: "#0a84ff" } };
+                this.rendition.themes.register("current", style);
+                this.rendition.themes.select("current");
+            }
+        },
+
+        async loadPDF(file) {
+            this.engine = 'pdf';
+            const cvs = document.getElementById('pdf-canvas'); cvs.classList.remove('hidden');
+            const buf = await file.arrayBuffer();
+            this.pdfDoc = await pdfjsLib.getDocument(buf).promise;
+            this.pdfPage = App.progressData[file.name]?.page || 1;
+            this.pdfScale = 1.5;
+            this.renderPDF = async () => {
+                const page = await this.pdfDoc.getPage(this.pdfPage);
+                const vp = page.getViewport({ scale: this.pdfScale });
+                cvs.width = vp.width; cvs.height = vp.height;
+                await page.render({ canvasContext: cvs.getContext('2d'), viewport: vp }).promise;
+                if(!App.progressData[file.name]) App.progressData[file.name]={};
+                App.progressData[file.name].page = this.pdfPage;
+                this.updateProgress(this.pdfPage / this.pdfDoc.numPages);
+            };
+            this.renderPDF();
+            document.getElementById('clickPrev').onclick = () => { if(this.pdfPage>1){this.pdfPage--; this.renderPDF();} };
+            document.getElementById('clickNext').onclick = () => { if(this.pdfPage<this.pdfDoc.numPages){this.pdfPage++; this.renderPDF();} };
+        },
+
+        async loadComic(file) {
+            this.engine = 'comic';
+            const img = document.getElementById('comic-img');
+            img.classList.remove('hidden');
+            document.getElementById('btnRotate').classList.remove('hidden');
+            await Unarchiver.load(['zip', 'rar']);
+            const arch = await Unarchiver.open(file);
+            this.comicFiles = arch.entries.filter(e => e.is_file && /\.(jpg|png|jpeg|webp)$/i.test(e.name));
+            this.comicFiles.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+            this.comicIdx = App.progressData[file.name]?.page || 0;
+            this.comicScale = 1; this.comicRot = 0;
+            this.renderComic = async () => {
+                if(this.comicFiles[this.comicIdx]) {
+                    const blob = await this.comicFiles[this.comicIdx].read();
+                    img.src = URL.createObjectURL(blob);
+                    img.style.transform = `scale(${this.comicScale}) rotate(${this.comicRot}deg)`;
+                    if(!App.progressData[file.name]) App.progressData[file.name]={};
+                    App.progressData[file.name].page = this.comicIdx;
+                    this.updateProgress((this.comicIdx+1)/this.comicFiles.length);
+                }
+            };
+            this.renderComic();
+            document.getElementById('clickPrev').onclick = () => { if(this.comicIdx>0){this.comicIdx--; this.renderComic();} };
+            document.getElementById('clickNext').onclick = () => { if(this.comicIdx<this.comicFiles.length-1){this.comicIdx++; this.renderComic();} };
+            document.getElementById('btnRotate').onclick = () => { this.comicRot = (this.comicRot + 90) % 360; this.renderComic(); };
+        },
+
+        zoom(dir) {
+            if(this.engine === 'epub') {
+                this.currentFontSize += (dir * 10);
+                if(this.currentFontSize < 50) this.currentFontSize = 50;
+                if(this.currentFontSize > 200) this.currentFontSize = 200;
+                this.rendition.themes.fontSize(this.currentFontSize + "%");
+                App.showToast(`Tamaño: ${this.currentFontSize}%`);
+                this.updateProgress(App.progressData[this.file.name].pct); 
+            } else if(this.engine === 'pdf') {
+                this.pdfScale += (dir * 0.25); this.renderPDF();
+            } else if(this.engine === 'comic') {
+                this.comicScale = Math.max(0.2, this.comicScale + (dir * 0.2)); this.renderComic();
+            }
+        },
+
+        copyText() {
+            if(this.engine === 'epub') {
+                const contents = this.rendition.getContents();
+                if(contents && contents.length>0) ClipboardHelper.copy(contents[0].document.body.innerText);
+            } else if(this.engine === 'pdf') {
+                this.pdfDoc.getPage(this.pdfPage).then(p => p.getTextContent()).then(t => ClipboardHelper.copy(t.items.map(i => i.str).join(' ')));
+            } else { App.showToast("Solo texto (EPUB/PDF)"); }
+        },
+
+        toggleTTS() { if(this.spk) this.stopTTS(); else this.startTTS(); },
+        stopTTS() { window.speechSynthesis.cancel(); this.spk=false; document.getElementById('btnTTS').classList.remove('active'); },
+        startTTS() {
+            if(this.engine !== 'epub') { App.showToast("TTS solo para EPUB"); return; }
+            const contents = this.rendition.getContents();
+            if(!contents[0]) return;
+            const u = new SpeechSynthesisUtterance(contents[0].document.body.innerText);
+            u.lang = 'es-ES';
+            u.onstart = () => { this.spk=true; document.getElementById('btnTTS').classList.add('active'); };
+            u.onend = () => this.stopTTS();
+            window.speechSynthesis.speak(u);
+        },
+
+        toggleFullscreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else if (document.exitFullscreen) document.exitFullscreen();
+        },
+
+        showMultiCopyModal() {
+            if (this.engine !== 'epub') {
+                App.showToast("Función solo para EPUB");
+                return;
+            }
+
+            const modal = document.getElementById('sideModal');
+            const list = document.getElementById('modalContent');
+            const title = document.getElementById('modalTitle');
+            const searchBox = document.getElementById('searchBoxContainer');
+            list.innerHTML = '';
+            searchBox.classList.add('hidden');
+            modal.classList.add('active');
+
+            title.textContent = 'Copiar Capítulos';
+
+            const controls = document.createElement('div');
+            controls.style.padding = '10px';
+            controls.style.borderBottom = '1px solid var(--border)';
+            controls.innerHTML = `
+                <button id="multiCopySelectAll" style="margin-right: 5px; font-size: 0.8rem;">Sel. Todo</button>
+                <button id="multiCopyDeselectAll" style="margin-right: 10px; font-size: 0.8rem;">Deselec.</button>
+                <button id="multiCopyAction" style="background-color: var(--accent-blue); color: white; border: none; padding: 6px 12px; border-radius: 5px; cursor: pointer;">Copiar Selección</button>
+            `;
+            list.appendChild(controls);
+
+            const chapterList = document.createElement('div');
+            list.appendChild(chapterList);
+
+            this.book.loaded.navigation.then(nav => {
+                (nav.toc || nav).forEach((ch) => {
+                    const div = document.createElement('div');
+                    div.className = 'list-item';
+                    div.style.cursor = 'default';
+                    div.innerHTML = `
+                        <label style="display: flex; align-items: center; width: 100%; cursor: pointer;">
+                            <input type="checkbox" data-href="${ch.href}" style="margin-right: 15px; transform: scale(1.2); flex-shrink: 0;">
+                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${ch.label.trim()}</span>
+                        </label>
+                    `;
+                    chapterList.appendChild(div);
+                });
+            });
+
+            document.getElementById('multiCopySelectAll').onclick = () => {
+                list.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
+            };
+            
+            document.getElementById('multiCopyDeselectAll').onclick = () => {
+                list.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+            };
+
+            document.getElementById('multiCopyAction').onclick = async () => {
+                const selectedCheckboxes = Array.from(list.querySelectorAll('input[type="checkbox"]:checked'));
+                if (selectedCheckboxes.length === 0) {
+                    App.showToast("Ningún capítulo seleccionado");
+                    return;
+                }
+
+                App.showToast("Copiando texto...");
+                
+                const promises = selectedCheckboxes.map(cb => {
+                    const href = cb.dataset.href;
+                    return this.book.spine.get(href).load(this.book.load.bind(this.book)).then(doc => {
+                        return doc.body.textContent || doc.body.innerText;
+                    });
+                });
+                
+                try {
+                    const chapterTexts = await Promise.all(promises);
+                    const fullText = chapterTexts.join('\n\n---\n\n');
+                    ClipboardHelper.copy(fullText);
+                    App.showToast(`${chapterTexts.length} capítulos copiados`);
+                } catch (e) {
+                    App.showToast("Error al copiar");
+                }
+
+                modal.classList.remove('active');
+            };
+        },
+
+        showSideModal(type) {
+            const modal = document.getElementById('sideModal');
+            const list = document.getElementById('modalContent');
+            const title = document.getElementById('modalTitle');
+            const searchBox = document.getElementById('searchBoxContainer');
+            list.innerHTML = '';
+            searchBox.classList.add('hidden');
+            modal.classList.add('active');
+
+            if (type === 'toc') {
+                title.textContent = 'Índice';
+                list.style.padding = '10px';
+                if(this.engine === 'epub') {
+                    this.book.loaded.navigation.then(nav => {
+                        (nav.toc || nav).forEach(ch => this.addModalItem(list, ch.label.trim(), () => this.rendition.display(ch.href)));
+                    });
+                } else if(this.engine === 'pdf') {
+                    for(let i=1; i<=this.pdfDoc.numPages; i+=10) this.addModalItem(list, "Página " + i, () => { this.pdfPage=i; this.renderPDF(); });
+                } else list.innerHTML = '<div style="padding:20px;color:#888">Sin índice</div>';
+
+            } else if (type === 'bookmarks') {
+                title.textContent = 'Marcadores';
+                list.style.padding = '10px';
+                const addBtn = document.createElement('div'); addBtn.className = 'list-item';
+                addBtn.style.color = 'var(--accent-blue)';
+                addBtn.innerHTML = '<b>+ Añadir marcador aquí</b>';
+                addBtn.onclick = () => this.addBookmark();
+                list.appendChild(addBtn);
+
+                const marks = App.progressData[this.file.name].bookmarks || [];
+                marks.forEach((m, idx) => {
+                    this.addModalItem(list, m.name, () => {
+                        if(this.engine === 'epub') this.rendition.display(m.loc);
+                        else if(this.engine === 'pdf') { this.pdfPage=m.page; this.renderPDF(); }
+                        modal.classList.remove('active');
+                    }, `Eliminar`, () => {
+                        marks.splice(idx, 1);
+                        App.progressData[this.file.name].bookmarks = marks;
+                        App.saveProgress(); this.showSideModal('bookmarks');
+                    });
+                });
+
+            } else if (type === 'search') {
+                title.textContent = 'Buscar';
+                searchBox.classList.remove('hidden');
+                list.style.padding = '10px';
+            }
+        },
+
+        addModalItem(parent, text, onClick, subActionText, onSubAction) {
+            const div = document.createElement('div'); div.className = 'list-item';
+            const span = document.createElement('span'); span.textContent = text;
+            div.appendChild(span);
+            div.onclick = () => { onClick(); document.getElementById('sideModal').classList.remove('active'); };
+            
+            if(subActionText) {
+                const sub = document.createElement('button'); 
+                sub.textContent = subActionText; 
+                sub.style.background = 'none'; sub.style.border='none'; sub.style.color='red';
+                sub.onclick = (e) => { e.stopPropagation(); onSubAction(); };
+                div.appendChild(sub);
+            }
+            parent.appendChild(div);
+        },
+
+        addBookmark() {
+            if(!App.progressData[this.file.name].bookmarks) App.progressData[this.file.name].bookmarks = [];
+            const name = "Marcador " + new Date().toLocaleTimeString();
+            const mark = { name: name, ts: Date.now() };
+
+            if(this.engine === 'epub') mark.loc = this.rendition.currentLocation().start.cfi;
+            else if(this.engine === 'pdf') mark.page = this.pdfPage;
+            else return;
+
+            App.progressData[this.file.name].bookmarks.push(mark);
+            App.saveProgress();
+            App.showToast("Marcador guardado");
+            this.showSideModal('bookmarks');
+        },
+
+        async performSearch() {
+            const q = document.getElementById('readerSearchInput').value;
+            if(!q) return;
+            const list = document.getElementById('modalContent'); list.innerHTML = '<div style="padding:10px">Buscando...</div>';
+            
+            if(this.engine === 'epub') {
+                const results = await Promise.all(this.book.spine.spineItems.map(item => item.load(this.book.load.bind(this.book)).then(doc => {
+                    const text = doc.textContent;
+                    const regex = new RegExp(q, "gi");
+                    return (text.match(regex) || []).map(() => ({ cfi: item.href, label: "Resultado en " + item.idhref }));
+                })));
+                const found = await this.book.find(q); 
+                list.innerHTML = '';
+                if(found.length === 0) list.innerHTML = '<div style="padding:10px">No encontrado</div>';
+                found.forEach(f => this.addModalItem(list, f.excerpt.trim(), () => this.rendition.display(f.cfi)));
+
+            } else if(this.engine === 'pdf') {
+                list.innerHTML = '';
+                let count = 0;
+                for(let i=1; i<=this.pdfDoc.numPages; i++) {
+                    if(count > 20) break;
+                    const page = await this.pdfDoc.getPage(i);
+                    const content = await page.getTextContent();
+                    const str = content.items.map(item => item.str).join(' ');
+                    if(str.toLowerCase().includes(q.toLowerCase())) {
+                         this.addModalItem(list, `Página ${i}: ...${q}...`, () => { this.pdfPage=i; this.renderPDF(); });
+                         count++;
+                    }
+                }
+                if(count === 0) list.innerHTML = '<div style="padding:10px">No encontrado</div>';
+            }
+        }
+    };
+
+    const CoverExtractor = {
+        queue(url, name) { this.process(url, name); },
+        async process(url, name) {
+            try {
+                const res = await fetch(url); const blob = await res.blob();
+                const ext = name.split('.').pop().toLowerCase();
+                let cover = null;
+
+                if (ext === 'pdf') {
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+                    const doc = await pdfjsLib.getDocument(await blob.arrayBuffer()).promise;
+                    const page = await doc.getPage(1); const vp = page.getViewport({ scale: 0.5 });
+                    const cvs = document.createElement('canvas'); cvs.width = vp.width; cvs.height = vp.height;
+                    await page.render({ canvasContext: cvs.getContext('2d'), viewport: vp }).promise;
+                    cover = await new Promise(r => cvs.toBlob(r));
+                } else if (ext === 'epub') {
+                     const zip = await JSZip.loadAsync(blob);
+                     const container = await zip.file("META-INF/container.xml").async("string");
+                     const parser = new DOMParser();
+                     const rootPath = parser.parseFromString(container, "text/xml").querySelector("rootfile").getAttribute("full-path");
+                     const opf = await zip.file(rootPath).async("string");
+                     const opfDoc = parser.parseFromString(opf, "text/xml");
+                     let coverHref = null;
+                     const meta = opfDoc.querySelector('meta[name="cover"]');
+                     if(meta) coverHref = opfDoc.querySelector(`item[id="${meta.getAttribute("content")}"]`)?.getAttribute("href");
+                     if(!coverHref) coverHref = opfDoc.querySelector('item[properties="cover-image"]')?.getAttribute("href");
+                     if(coverHref) {
+                         const rootDir = rootPath.substring(0, rootPath.lastIndexOf('/'));
+                         cover = await zip.file(decodeURIComponent(rootDir ? rootDir + '/' + coverHref : coverHref)).async('blob');
+                     }
+                } else {
+                    await Unarchiver.load(['zip', 'rar']);
+                    const arch = await Unarchiver.open(new File([blob], "t"));
+                    const f = arch.entries.find(e=> /\.(jpg|png|jpeg)$/i.test(e.name));
+                    if(f) cover = await f.read();
+                }
+
+                if(cover) {
+                    await fetch(CONFIG.WEBDAV_URL + CONFIG.COVERS_DIR + encodeURIComponent(name + '.jpg'), { method: 'PUT', body: cover });
+                    const img = document.querySelector(`img[src*="${encodeURIComponent(name)}"]`);
+                    if(img) { img.src = URL.createObjectURL(cover); img.style.display='block'; img.nextElementSibling.style.display='none'; }
+                }
+            } catch(e) { console.log("Cover error", e); }
+        }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>

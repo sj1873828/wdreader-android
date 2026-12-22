@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">wdreader</string>
+    <string name="books_header_title">LIBROS</string>
+    <string name="cd_more_options">Más opciones</string>
+    <string name="cd_navigate_back">Volver</string>
+    <string name="cd_search">Buscar</string>
+    <string name="action_add_books">Añadir libros</string>
+    <string name="theme_light">Tema claro</string>
+    <string name="theme_dark">Tema oscuro</string>
+    <string name="action_sync_webdav">Sincronizar con WebDAV</string>
+</resources>
